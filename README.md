@@ -1,69 +1,77 @@
-# Peshawar Leads (Python CLI)
+# Peshawar Lead Agent (`peshawar-lead-agents`)
 
-A small CLI lead-generation agent that finds businesses in **Peshawar, Pakistan** using:
+A Peshawar-locked lead-generation agent that finds local businesses via **SerpApi Google Maps**, enriches leads by extracting a public email from the business website (homepage + Contact page), and saves/syncs clean, deduped leads.
 
-- **Gemini 2.5 Flash** (`google-genai`) to refine your search query
-- **SerpApi** Google Maps engine (`google_maps`) to fetch local business results
+## What it does
 
-Results are filtered to Peshawar-only addresses with a phone number, saved to `peshawar_leads.csv`, and deduplicated by `place_id`.
+- **Peshawar-locked search:** Targets `TARGET_CITY` (Peshawar) and SerpApi Google Maps (`ll/gl/hl`) so searches stay in Peshawar.
+- **Gemini query refinement (optional):** Uses Gemini (`google-genai`) to turn a request into a concise Maps query (can be skipped with `--no-gemini`).
+- **Interactive terminal menu:** Running with no args launches a menu to pick niche, Peshawar area, and filter.
+- **Website email extraction:** For leads with a website, checks homepage and likely Contact page(s) for a public email.
+- **Quality filters:** Default keeps leads with **both phone AND email** (or phone-only mode via flag).
+- **Cross-source deduplication (zero duplicates):** Before saving/uploading, checks `place_id`, normalized phone, normalized email, and normalized `name+address` across `peshawar_leads.csv`, Google Sheet `sheet1`, and the `Lead Stream` tab.
+- **Google Sheets sync:** Uploads only new, non-duplicate rows to `sheet1` and `Lead Stream` (creates `Lead Stream` if missing) using `value_input_option="RAW"`.
+- **Credit protection (`HISTORY.md`):** Checks `HISTORY.md` before SerpApi searches to warn about repeated niche+area runs, and appends a run log after each search.
 
-## Requirements
+## Required setup
 
-- Python 3.9+
-- A Gemini API key
-- A SerpApi API key
-
-## Setup
-
-```bash
-cd /home/muhammad-khan/peshawar-leads
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-Create your `.env` from the example and add your keys:
-
-```bash
-cp .env.example .env
-```
-
-Edit `.env`:
+1. **Python 3.9+** and project dependencies.
+2. **`.env`** (create from `.env.example`) with placeholder values only:
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key_here
 SERPAPI_API_KEY=your_serpapi_api_key_here
+GOOGLE_SHEET_ID=paste_your_google_sheet_id_here
+TARGET_CITY=Peshawar, Khyber Pakhtunkhwa, Pakistan
 ```
 
-> Keep `.env` private. It is already ignored by `.gitignore`.
+3. **Google Sheets OAuth Desktop credentials** file: `credentials.json` (download your own OAuth Desktop client JSON from Google Cloud; do not commit it).  
+   On first Sheets sync, OAuth opens a browser and creates `token.json` locally.
+
+> Never commit real keys/tokens/Sheet IDs. `.gitignore` should ignore `.env`, `credentials.json`, `token.json`, `*.csv`, and `__pycache__/`.
+
+## Install dependencies
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install google-genai requests python-dotenv gspread google-auth-oauthlib
+```
+
+(You can also use `pip install -r requirements.txt` if your environment is set up for it.)
 
 ## Run
 
-```bash
-python lead_agent.py "software houses"
-```
-
-Options:
+### Interactive mode (recommended)
 
 ```bash
-python lead_agent.py "dentists" --limit 40 --output peshawar_leads.csv
-python lead_agent.py "restaurants" --no-gemini   # skip Gemini query refinement
+python3 peshawar_lead_agent.py
 ```
 
-## What it does
+The menu lets you pick a niche, Peshawar area, and filter. It checks `HISTORY.md` before searching and asks before repeating a niche+area.
 
-- Locks searches to Peshawar: `location="Peshawar, Khyber Pakhtunkhwa, Pakistan"`, `gl="pk"`
-- Uses Gemini 2.5 Flash to turn your request into a concise Maps query (unless `--no-gemini`)
-- Fetches results from SerpApi `google_maps` engine
-- Filters out any business whose address does not contain "Peshawar" or has no phone number
-- Appends new rows to `peshawar_leads.csv` and skips duplicates using `place_id`
+### Direct CLI mode
 
-## Output columns
+```bash
+# Search by niche + area
+python3 peshawar_lead_agent.py "Dental Clinics" --area "Hayatabad" --output peshawar_leads.csv
 
-`place_id, name, phone, address, website, rating, reviews, type, category, latitude, longitude, google_maps_url, query`
+# Phone-only filter (default requires phone + email)
+python3 peshawar_lead_agent.py "Software Houses" --area "University Road" --phone-only
 
-## Notes
+# Sync existing CSV to Google Sheets only (no SerpApi/Gemini search)
+python3 peshawar_lead_agent.py --sync-only --output peshawar_leads.csv
+```
 
-- If `GEMINI_API_KEY` is missing, the tool falls back to your raw query (or pass `--no-gemini`).
-- SerpApi usage depends on your plan/credits.
-# peshawar-lead-agents
+Useful flags: `--area`, `--output`, `--sync-only`, `--phone-only` (also supports `--no-gemini`, `--limit`).
+
+## Output / files
+
+- `peshawar_leads.csv` - saved leads (ignored by git)
+- `HISTORY.md` - run/change log for credit protection
+- Google Sheet tabs: `sheet1` (main) and `Lead Stream` (new unique leads)
+
+## Security notes
+
+- Keep `.env`, `credentials.json`, `token.json`, and lead CSV files private.
+- This repo should not contain real API keys, OAuth secrets, tokens, or Sheet IDs.
