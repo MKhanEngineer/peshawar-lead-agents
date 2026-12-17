@@ -33,12 +33,12 @@ TARGET_CITY=Peshawar, Khyber Pakhtunkhwa, Pakistan
 ## Install dependencies
 
 ```bash
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
-pip install google-genai requests python-dotenv gspread google-auth-oauthlib
+pip install -r requirements.txt
 ```
 
-(You can also use `pip install -r requirements.txt` if your environment is set up for it.)
+`requirements.txt` lists the direct packages used by `peshawar_lead_agent.py` (Gemini, SerpApi/Google Maps, Google Sheets, dotenv, requests).
 
 ## Run
 
